@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BuscaPerros - Minesweeper con Perros</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #e0e0e0;
+            user-select: none;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin: 20px 0 5px;
+            text-shadow: 0 0 20px rgba(255, 165, 0, 0.5);
+            letter-spacing: 2px;
+        }
+
+        h1 .dog-icon {
+            font-size: 2.2rem;
+        }
+
+        .subtitle {
+            font-size: 0.95rem;
+            color: #8899aa;
+            margin-bottom: 15px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .controls button {
+            padding: 8px 20px;
+            border: 2px solid #e94560;
+            background: transparent;
+            color: #e94560;
+            font-size: 0.95rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .controls button:hover,
+        .controls button.active {
+            background: #e94560;
+            color: #fff;
+            box-shadow: 0 0 15px rgba(233, 69, 96, 0.4);
+        }
+
+        .info-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 520px;
+            margin-bottom: 10px;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        .info-item .label {
+            font-size: 0.8rem;
+            color: #8899aa;
+            text-transform: uppercase;
+        }
+
+        .status-face {
+            font-size: 2.2rem;
+            cursor: pointer;
+            transition: transform 0.2s;
+            line-height: 1;
+        }
+
+        .status-face:hover {
+            transform: scale(1.2);
+        }
+
+        #board {
+            display: inline-grid;
+            gap: 2px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .cell {
+            width: 38px;
+            height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            font-weight: 700;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+            border: none;
+            outline: none;
+        }
+
+        .cell.hidden {
+            background: linear-gradient(145deg, #3a4a6b, #2a3a5b);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .cell.hidden:hover {
+            background: linear-gradient(145deg, #4a5a7b, #3a4a6b);
+            transform: scale(1.05);
+        }
+
+        .cell.hidden:active {
+            transform: scale(0.95);
+        }
+
+        .cell.revealed {
+            background: rgba(255, 255, 255, 0.08);
+            cursor: default;
+        }
+
+        .cell.revealed-0 {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .cell.flagged {
+            background: linear-gradient(145deg, #4a3a6b, #3a2a5b);
+        }
+
+        .cell.mine-exploded {
+            background: rgba(255, 50, 50, 0.3) !important;
+            animation: explode 0.5s ease-out;
+        }
+
+        .cell.mine-revealed {
+            background: rgba(255, 100, 100, 0.15);
+        }
+
+        @keyframes explode {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes reveal {
+            from { transform: scale(0); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .cell.just-revealed {
+            animation: reveal 0.2s ease-out;
+        }
+
+        .cell .emoji {
+            font-size: 1.3rem;
+            line-height: 1;
+        }
+
+        /* Number colors */
+        .cell.n1 { color: #4fc3f7; }
+        .cell.n2 { color: #81c784; }
+        .cell.n3 { color: #e57373; }
+        .cell.n4 { color: #9575cd; }
+        .cell.n5 { color: #ff8a65; }
+        .cell.n6 { color: #4dd0e1; }
+        .cell.n7 { color: #f06292; }
+        .cell.n8 { color: #aaaaaa; }
+
+        .message-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+        }
+
+        .message-overlay.show {
+            display: flex;
+        }
+
+        .message-box {
+            background: linear-gradient(145deg, #1a2a4a, #0f1f3f);
+            padding: 30px 50px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            border: 2px solid rgba(255,255,255,0.1);
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .message-box .big-emoji {
+            font-size: 4rem;
+            margin-bottom: 10px;
+        }
+
+        .message-box h2 {
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+        }
+
+        .message-box p {
+            color: #8899aa;
+            margin-bottom: 20px;
+        }
+
+        .message-box button {
+            padding: 10px 30px;
+            border: 2px solid #e94560;
+            background: #e94560;
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .message-box button:hover {
+            background: transparent;
+            color: #e94560;
+        }
+
+        .flag-mode-btn {
+            position: relative;
+        }
+
+        .flag-mode-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 6px;
+            height: 6px;
+            background: #e94560;
+            border-radius: 50%;
+        }
+
+        .instructions {
+            margin-top: 15px;
+            font-size: 0.8rem;
+            color: #667788;
+            text-align: center;
+            max-width: 500px;
+            line-height: 1.6;
+        }
+
+        .timer-display, .mines-display {
+            font-variant-numeric: tabular-nums;
+        }
+    </style>
+</head>
+<body>
+    <h1><span class="dog-icon">🐶</span> BuscaPerros</h1>
+    <p class="subtitle">Cuidado... hay perros escondidos por todas partes</p>
+
+    <div class="controls">
+        <button onclick="setDifficulty('easy')" id="btn-easy">Facil (8x8)</button>
+        <button onclick="setDifficulty('medium')" id="btn-medium" class="active">Medio (12x12)</button>
+        <button onclick="setDifficulty('hard')" id="btn-hard">Dificil (16x16)</button>
+    </div>
+
+    <div class="info-bar">
+        <div class="info-item">
+            <span>🐕</span>
+            <div>
+                <div class="mines-display" id="mines-count">10</div>
+                <div class="label">Perros</div>
+            </div>
+        </div>
+        <div class="status-face" id="status-face" onclick="initGame()">😎</div>
+        <div class="info-item">
+            <div style="text-align: right;">
+                <div class="timer-display" id="timer">000</div>
+                <div class="label">Tiempo</div>
+            </div>
+            <span>⏱️</span>
+        </div>
+    </div>
+
+    <div id="board"></div>
+
+    <div class="controls" style="margin-top: 10px;">
+        <button class="flag-mode-btn" id="flag-btn" onclick="toggleFlagMode()">🚩 Marcar</button>
+    </div>
+
+    <p class="instructions">
+        Click izquierdo: revelar celda &nbsp;|&nbsp; Click derecho o boton "Marcar": poner bandera<br>
+        Evita a los perros y revela todas las celdas seguras para ganar
+    </p>
+
+    <div class="message-overlay" id="overlay">
+        <div class="message-box">
+            <div class="big-emoji" id="msg-emoji"></div>
+            <h2 id="msg-title"></h2>
+            <p id="msg-text"></p>
+            <button onclick="closeOverlay(); initGame();">Jugar de nuevo</button>
+        </div>
+    </div>
+
+    <script>
+        const DOG_FACES = ['🐶', '🐕', '🦮', '🐕‍🦺', '🐩', '🐺', '🌭', '🐾'];
+        const FLAG_EMOJI = '🚩';
+        const QUESTION_EMOJI = '❓';
+
+        // Audio context for bark sounds
+        let audioCtx = null;
+
+        function getAudioCtx() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            return audioCtx;
+        }
+
+        function playBark() {
+            const ctx = getAudioCtx();
+            const now = ctx.currentTime;
+
+            // A bark is two short bursts of noise + oscillator
+            for (let i = 0; i < 2; i++) {
+                const t = now + i * 0.18;
+
+                // Main bark tone (square wave for roughness)
+                const osc = ctx.createOscillator();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(450, t);
+                osc.frequency.exponentialRampToValueAtTime(180, t + 0.12);
+
+                // Second harmonic for richness
+                const osc2 = ctx.createOscillator();
+                osc2.type = 'square';
+                osc2.frequency.setValueAtTime(900, t);
+                osc2.frequency.exponentialRampToValueAtTime(350, t + 0.1);
+
+                // Noise burst for the "ruff" texture
+                const bufferSize = ctx.sampleRate * 0.15;
+                const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = noiseBuffer.getChannelData(0);
+                for (let j = 0; j < bufferSize; j++) {
+                    data[j] = (Math.random() * 2 - 1) * 0.3;
+                }
+                const noise = ctx.createBufferSource();
+                noise.buffer = noiseBuffer;
+
+                // Bandpass filter on noise to shape it
+                const bandpass = ctx.createBiquadFilter();
+                bandpass.type = 'bandpass';
+                bandpass.frequency.value = 800;
+                bandpass.Q.value = 2;
+
+                // Envelope for each burst
+                const gainNode = ctx.createGain();
+                gainNode.gain.setValueAtTime(0, t);
+                gainNode.gain.linearRampToValueAtTime(0.5, t + 0.02);
+                gainNode.gain.linearRampToValueAtTime(0.35, t + 0.06);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, t + 0.14);
+
+                const gainNoise = ctx.createGain();
+                gainNoise.gain.setValueAtTime(0, t);
+                gainNoise.gain.linearRampToValueAtTime(0.25, t + 0.015);
+                gainNoise.gain.exponentialRampToValueAtTime(0.01, t + 0.12);
+
+                const gain2 = ctx.createGain();
+                gain2.gain.setValueAtTime(0, t);
+                gain2.gain.linearRampToValueAtTime(0.15, t + 0.02);
+                gain2.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+
+                // Master volume
+                const master = ctx.createGain();
+                master.gain.value = 0.6;
+
+                osc.connect(gainNode);
+                osc2.connect(gain2);
+                noise.connect(bandpass);
+                bandpass.connect(gainNoise);
+
+                gainNode.connect(master);
+                gain2.connect(master);
+                gainNoise.connect(master);
+                master.connect(ctx.destination);
+
+                osc.start(t);
+                osc.stop(t + 0.15);
+                osc2.start(t);
+                osc2.stop(t + 0.12);
+                noise.start(t);
+                noise.stop(t + 0.15);
+            }
+        }
+
+        const DIFFICULTIES = {
+            easy:   { rows: 8,  cols: 8,  mines: 10 },
+            medium: { rows: 12, cols: 12, mines: 25 },
+            hard:   { rows: 16, cols: 16, mines: 50 }
+        };
+
+        let difficulty = 'medium';
+        let rows, cols, totalMines;
+        let board = [];       // 2D array: { mine, revealed, flagged, adjacentMines }
+        let gameOver = false;
+        let gameWon = false;
+        let firstClick = true;
+        let flagMode = false;
+        let minesLeft = 0;
+        let revealedCount = 0;
+        let timerInterval = null;
+        let seconds = 0;
+
+        function setDifficulty(diff) {
+            difficulty = diff;
+            document.querySelectorAll('.controls button[id^="btn-"]').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn-' + diff).classList.add('active');
+            initGame();
+        }
+
+        function initGame() {
+            const config = DIFFICULTIES[difficulty];
+            rows = config.rows;
+            cols = config.cols;
+            totalMines = config.mines;
+            minesLeft = totalMines;
+            revealedCount = 0;
+            gameOver = false;
+            gameWon = false;
+            firstClick = true;
+            flagMode = false;
+            seconds = 0;
+
+            document.getElementById('flag-btn').classList.remove('active');
+            document.getElementById('status-face').textContent = '😎';
+            document.getElementById('mines-count').textContent = minesLeft;
+            document.getElementById('timer').textContent = '000';
+
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = null;
+
+            board = [];
+            for (let r = 0; r < rows; r++) {
+                board[r] = [];
+                for (let c = 0; c < cols; c++) {
+                    board[r][c] = {
+                        mine: false,
+                        revealed: false,
+                        flagged: false,
+                        adjacentMines: 0,
+                        dogFace: DOG_FACES[Math.floor(Math.random() * DOG_FACES.length)]
+                    };
+                }
+            }
+
+            renderBoard();
+        }
+
+        function placeMines(safeRow, safeCol) {
+            let placed = 0;
+            while (placed < totalMines) {
+                const r = Math.floor(Math.random() * rows);
+                const c = Math.floor(Math.random() * cols);
+                if (board[r][c].mine) continue;
+                if (Math.abs(r - safeRow) <= 1 && Math.abs(c - safeCol) <= 1) continue;
+                board[r][c].mine = true;
+                placed++;
+            }
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (board[r][c].mine) continue;
+                    let count = 0;
+                    forEachNeighbor(r, c, (nr, nc) => {
+                        if (board[nr][nc].mine) count++;
+                    });
+                    board[r][c].adjacentMines = count;
+                }
+            }
+        }
+
+        function forEachNeighbor(r, c, fn) {
+            for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                    if (dr === 0 && dc === 0) continue;
+                    const nr = r + dr;
+                    const nc = c + dc;
+                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+                        fn(nr, nc);
+                    }
+                }
+            }
+        }
+
+        function renderBoard() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+            boardEl.style.gridTemplateColumns = `repeat(${cols}, 38px)`;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell hidden';
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+
+                    cell.addEventListener('click', (e) => handleClick(r, c, e));
+                    cell.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        handleRightClick(r, c);
+                    });
+
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function getCellEl(r, c) {
+            return document.querySelector(`.cell[data-row="${r}"][data-col="${c}"]`);
+        }
+
+        function handleClick(r, c, e) {
+            if (gameOver) return;
+
+            if (flagMode) {
+                handleRightClick(r, c);
+                return;
+            }
+
+            const cell = board[r][c];
+            if (cell.revealed || cell.flagged) return;
+
+            if (firstClick) {
+                firstClick = false;
+                placeMines(r, c);
+                startTimer();
+            }
+
+            if (cell.mine) {
+                cell.revealed = true;
+                gameOver = true;
+                playBark();
+                revealAllMines(r, c);
+                document.getElementById('status-face').textContent = '😵';
+                showMessage('🐶', 'Un perro te encontro!', 'Los perros estaban al acecho... Intentalo de nuevo!');
+                stopTimer();
+                return;
+            }
+
+            revealCell(r, c);
+            checkWin();
+        }
+
+        function handleRightClick(r, c) {
+            if (gameOver) return;
+            const cell = board[r][c];
+            if (cell.revealed) return;
+
+            cell.flagged = !cell.flagged;
+            minesLeft += cell.flagged ? -1 : 1;
+            document.getElementById('mines-count').textContent = minesLeft;
+
+            const el = getCellEl(r, c);
+            if (cell.flagged) {
+                el.classList.add('flagged');
+                el.innerHTML = `<span class="emoji">${FLAG_EMOJI}</span>`;
+            } else {
+                el.classList.remove('flagged');
+                el.innerHTML = '';
+            }
+        }
+
+        function revealCell(r, c) {
+            const cell = board[r][c];
+            if (cell.revealed || cell.flagged || cell.mine) return;
+
+            cell.revealed = true;
+            revealedCount++;
+
+            const el = getCellEl(r, c);
+            el.classList.remove('hidden');
+            el.classList.add('revealed', 'just-revealed');
+
+            if (cell.adjacentMines === 0) {
+                el.classList.add('revealed-0');
+                forEachNeighbor(r, c, (nr, nc) => {
+                    setTimeout(() => revealCell(nr, nc), 20);
+                });
+            } else {
+                el.classList.add(`n${cell.adjacentMines}`);
+                el.textContent = cell.adjacentMines;
+            }
+        }
+
+        function revealAllMines(clickedR, clickedC) {
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (board[r][c].mine) {
+                        const el = getCellEl(r, c);
+                        el.classList.remove('hidden');
+
+                        if (r === clickedR && c === clickedC) {
+                            el.classList.add('mine-exploded');
+                        } else {
+                            el.classList.add('mine-revealed');
+                        }
+                        el.innerHTML = `<span class="emoji">${board[r][c].dogFace}</span>`;
+                    }
+                }
+            }
+        }
+
+        function checkWin() {
+            const safeCells = rows * cols - totalMines;
+            if (revealedCount >= safeCells) {
+                gameOver = true;
+                gameWon = true;
+                stopTimer();
+                document.getElementById('status-face').textContent = '🏆';
+
+                // Auto-flag remaining mines
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        if (board[r][c].mine && !board[r][c].flagged) {
+                            board[r][c].flagged = true;
+                            const el = getCellEl(r, c);
+                            el.classList.remove('hidden');
+                            el.classList.add('flagged');
+                            el.innerHTML = `<span class="emoji">🐶✅</span>`;
+                        }
+                    }
+                }
+                document.getElementById('mines-count').textContent = 0;
+
+                showMessage('🎉', 'Ganaste!', `Encontraste a todos los perros en ${seconds} segundos!`);
+            }
+        }
+
+        function startTimer() {
+            if (timerInterval) return;
+            timerInterval = setInterval(() => {
+                seconds++;
+                document.getElementById('timer').textContent = String(seconds).padStart(3, '0');
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        function toggleFlagMode() {
+            flagMode = !flagMode;
+            document.getElementById('flag-btn').classList.toggle('active', flagMode);
+        }
+
+        function showMessage(emoji, title, text) {
+            document.getElementById('msg-emoji').textContent = emoji;
+            document.getElementById('msg-title').textContent = title;
+            document.getElementById('msg-text').textContent = text;
+            document.getElementById('overlay').classList.add('show');
+        }
+
+        function closeOverlay() {
+            document.getElementById('overlay').classList.remove('show');
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'f' || e.key === 'F') toggleFlagMode();
+            if (e.key === 'r' || e.key === 'R') { closeOverlay(); initGame(); }
+        });
+
+        // Initialize
+        initGame();
+    </script>
+</body>
+</html>
